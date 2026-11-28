@@ -289,6 +289,13 @@ RSpec.describe Runners::Cluster do
         expect(captured_commands).to eq([dump('auth')])
       end
 
+      it 'dumps every non-system Mongo database instead, for -d crawler' do
+        allow_any_instance_of(Commands::Mongo).to receive(:app_databases).and_return(%w[nba mlb])
+        options[:database] = 'crawler'
+        runner.dump
+        expect(captured_commands).to eq([mongo_dump('nba'), mongo_dump('mlb')])
+      end
+
       it 'aborts with a clear message when no database is specified' do
         expect { runner.dump }.to raise_error(SystemExit)
         expect(captured_commands).to eq([])
@@ -308,6 +315,17 @@ RSpec.describe Runners::Cluster do
         options[:database] = 'auth'
         runner.restore
         expect(captured_commands).to eq([restore('auth')])
+      end
+
+      it 'restores whichever Mongo databases have a local dump instead, for -d crawler' do
+        mongo_dir = "#{Constants::ROOT_DIR}/bin/outputs/dumps/#{env_name}/mongo"
+        allow(Dir).to receive(:exist?).with(mongo_dir).and_return(true)
+        allow(Dir).to receive(:children).with(mongo_dir).and_return(%w[nba mlb])
+        options[:database] = 'crawler'
+
+        runner.restore
+
+        expect(captured_commands).to eq([mongo_restore('nba'), mongo_restore('mlb')])
       end
 
       it 'does nothing when no dump is present locally' do

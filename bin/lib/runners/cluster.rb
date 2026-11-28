@@ -17,6 +17,9 @@ module Runners
     # football is grandfathered on the unindexed default (db 0).
     NBA_REDIS_DB = 1
     MLB_REDIS_DB = 2
+    # -d value for -c dump/-c restore that addresses crawler's Mongo data
+    # instead of one of Postgres::CONTAINERS.
+    MONGO_DATABASE = 'crawler'.freeze
     STAGE_DOMAIN_NAME = 'sports-app.test'.freeze
     HELM_APPLY_ATTEMPTS = 3
     HELM_APPLY_RETRY_DELAY = 15
@@ -98,12 +101,24 @@ module Runners
       run_commands(@kubectl_command.exec(target_pod, 'bundle', 'exec', 'rake', 'backfill:seed'))
     end
 
+    # 'crawler' isn't one of Postgres::CONTAINERS -- it's the one service
+    # that owns Mongo data (one database per sport/league it scrapes), so
+    # -d crawler addresses all of it in one shot rather than exposing a
+    # second pair of mongo_dump/mongo_restore commands.
     def dump
-      @postgres_command.dump(outputs['database_uri']['value'], @options[:database])
+      if @options[:database] == MONGO_DATABASE
+        @mongo_command.dump_all(outputs['mongo_uri']['value'])
+      else
+        @postgres_command.dump(outputs['database_uri']['value'], @options[:database])
+      end
     end
 
     def restore
-      @postgres_command.restore(outputs['database_uri']['value'], @options[:database])
+      if @options[:database] == MONGO_DATABASE
+        @mongo_command.restore_all(outputs['mongo_uri']['value'])
+      else
+        @postgres_command.restore(outputs['database_uri']['value'], @options[:database])
+      end
     end
 
     def ingress
