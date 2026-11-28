@@ -22,7 +22,7 @@ ruby bin/infra_cli.rb -c <command> -e <environment> [--tags <tags>] [-d <databas
 - **`-c`/`--command`** — the method to call on the environment's Runner. What's available depends on the environment's family (`Runners::Cluster` for `stage`/`prod`, `Runners::Droplet` for `dev`/`mercor`) — see `bin/lib/runners/` for the full set (`apply`, `destroy`, `run`, `database`, `stage`/`prod`-specific steps like `infra`/`registry`/`ingress`/`datadog`/`kube`/`restart`, and `console`/`seed`/`dump`/`restore` for a single app's database). One exception: `-c support` (below) isn't an Environment command and doesn't take `-e`.
 - **`-e`/`--env`** — which environment: `dev`, `stage`, `prod`, or `mercor`.
 - **`--tags`** — optional, comma-separated Ansible tags to scope a run to part of a playbook.
-- **`-d`/`--database`** — required by `-c console`/`-c seed`/`-c dump`/`-c restore` to pick which app's database to target (`auth` or `football`).
+- **`-d`/`--database`** — required by `-c console`/`-c seed`/`-c dump`/`-c restore` to pick which app's database to target: `auth`, `football`, `nba`, or `mlb` for Postgres, or `crawler` for all of crawler's Mongo data (one database per sport/league it scrapes) in one shot -- `-c console`/`-c seed` don't support `crawler`, since the crawler has no Rails console/seeds to run.
 - **`-s`/`--service`** — optional, for `-c registry`/`-c restart` on `stage`/`prod`, to scope the run to one service instead of every deployment. One of `client`, `server`, `auth`, `football`, `crawler`, `sidekiq` (see `Runners::Cluster::DEPLOYMENTS`).
 
 Examples:
@@ -34,6 +34,8 @@ ruby bin/infra_cli.rb -c console -e stage -d auth      # rails console into the 
 ruby bin/infra_cli.rb -c seed -e stage -d football     # run db/seeds.rb in the running football pod
 ruby bin/infra_cli.rb -c dump -e stage -d auth         # dump stage's auth database to a local file
 ruby bin/infra_cli.rb -c restore -e stage -d auth      # restore stage's auth database from that local file
+ruby bin/infra_cli.rb -c dump -e stage -d crawler      # dump every non-system Mongo database to local files
+ruby bin/infra_cli.rb -c restore -e stage -d crawler   # restore whichever Mongo databases have a local dump
 ruby bin/infra_cli.rb -c registry -e stage -s crawler  # rebuild+push+restart just the crawler (see below)
 ruby bin/infra_cli.rb -c support                       # provision the support stacks (see below)
 ```
