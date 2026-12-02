@@ -65,6 +65,13 @@
   args:
     executable: /bin/bash
   register: db_create
+  # A freshly created (e.g. post-destroy) database cluster can take a few
+  # seconds to accept connections, which surfaces here as a timeout rather
+  # than a real failure -- retry until it either succeeds or the database
+  # turns out to already exist.
+  until: db_create.rc == 0 or 'already exists' in db_create.stderr
+  retries: 5
+  delay: 10
   ignore_errors: yes
   loop: "{{ db_containers }}"
   loop_control:
@@ -79,6 +86,15 @@
 
 - name: Run rake db:migrate in each DB service pod
   command: kubectl exec {{ item.stdout }} -- rake db:migrate
+  register: db_migrate
+  # DigitalOcean's managed Postgres has no "postgres" maintenance database,
+  # which Rails' db:migrate assumes when the target database doesn't exist
+  # yet (always true right after a destroy+apply). The first attempt creates
+  # the database as a side effect but still exits non-zero; the retry then
+  # runs migrations cleanly against the now-existing database.
+  until: db_migrate.rc == 0
+  retries: 2
+  delay: 5
   loop: "{{ db_pod.results }}"
   loop_control:
     label: "{{ item.item }}"
