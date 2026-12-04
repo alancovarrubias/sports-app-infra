@@ -19,10 +19,10 @@ This repo's core concepts — Environment, Runner, Command, Terraform module —
 ruby bin/infra_cli.rb -c <command> -e <environment> [--tags <tags>] [-d <database>]
 ```
 
-- **`-c`/`--command`** — the method to call on the environment's Runner. What's available depends on the environment's family (`Runners::Cluster` for `stage`/`prod`, `Runners::Droplet` for `dev`/`mercor`) — see `bin/lib/runners/` for the full set (`apply`, `destroy`, `run`, `database`, `stage`/`prod`-specific steps like `infra`/`registry`/`ingress`/`datadog`/`kube`/`restart`, and `console`/`seed`/`dump`/`restore` for a single app's database). One exception: `-c support` (below) isn't an Environment command and doesn't take `-e`.
+- **`-c`/`--command`** — the method to call on the environment's Runner. What's available depends on the environment's family (`Runners::Cluster` for `stage`/`prod`, `Runners::Droplet` for `dev`/`mercor`) — see `bin/lib/runners/` for the full set (`apply`, `destroy`, `run`, `database`, `stage`/`prod`-specific steps like `infra`/`registry`/`ingress`/`datadog`/`kube`/`restart`, and `console`/`seed`/`dump`/`restore`/`backfill_seed` for a single app's database). One exception: `-c support` (below) isn't an Environment command and doesn't take `-e`.
 - **`-e`/`--env`** — which environment: `dev`, `stage`, `prod`, or `mercor`.
 - **`--tags`** — optional, comma-separated Ansible tags to scope a run to part of a playbook.
-- **`-d`/`--database`** — required by `-c console`/`-c seed`/`-c dump`/`-c restore` to pick which app's database to target: `auth`, `football`, `nba`, or `mlb` for Postgres, or `crawler` for all of crawler's Mongo data (one database per sport/league it scrapes) in one shot -- `-c console`/`-c seed` don't support `crawler`, since the crawler has no Rails console/seeds to run.
+- **`-d`/`--database`** — required by `-c console`/`-c seed`/`-c dump`/`-c restore`/`-c backfill_seed` to pick which app's database to target: `auth`, `football`, `nba`, or `mlb` for Postgres, or `crawler` for all of crawler's Mongo data (one database per sport/league it scrapes) in one shot -- `-c console`/`-c seed`/`-c backfill_seed` don't support `crawler` (the crawler has no Rails console/seeds/backfill task), and `-c backfill_seed` is only meaningful for `football`/`nba`/`mlb` (the backends that actually run backfill jobs) even though `auth` is technically accepted.
 - **`-s`/`--service`** — optional, for `-c registry`/`-c restart` on `stage`/`prod`, to scope the run to one service instead of every deployment. One of `client`, `server`, `auth`, `football`, `crawler`, `sidekiq` (see `Runners::Cluster::DEPLOYMENTS`).
 
 Examples:
@@ -32,6 +32,7 @@ ruby bin/infra_cli.rb -c apply -e stage           # bring up the staging Kuberne
 ruby bin/infra_cli.rb -c database -e dev --tags dump   # dump dev's databases
 ruby bin/infra_cli.rb -c console -e stage -d auth      # rails console into the running auth pod
 ruby bin/infra_cli.rb -c seed -e stage -d football     # run db/seeds.rb in the running football pod
+ruby bin/infra_cli.rb -c backfill_seed -e stage -d nba  # seed the first Backfill Task(s) in the running nba pod
 ruby bin/infra_cli.rb -c dump -e stage -d auth         # dump stage's auth database to a local file
 ruby bin/infra_cli.rb -c restore -e stage -d auth      # restore stage's auth database from that local file
 ruby bin/infra_cli.rb -c dump -e stage -d crawler      # dump every non-system Mongo database to local files
@@ -74,6 +75,16 @@ To ship a code change to one service on `stage`/`prod` without rebuilding and re
    ```
    KUBECONFIG=~/.kube/sports-app.yaml kubectl rollout status deployment/crawler --timeout=120s
    ```
+
+## Kicking off a backfill
+
+```
+ruby bin/infra_cli.rb -c backfill_seed -e stage -d nba   # or -d football / -d mlb
+```
+
+`-c backfill_seed` runs `bundle exec rake backfill:seed` inside the target backend's running pod (`-d` picks the pod, same as `-c console`/`-c seed`/`-c dump`/`-c restore`). That rake task seeds the first Backfill Task for every independent starting point in that backend — each seeded job then fans out the rest of its own chain on its own, so this is the only step that needs driving from outside the cluster. It requires that backend already be deployed in the target environment (`Runners::Cluster#target_pod` aborts if no pod is running for it).
+
+This is a one-shot dispatch, not an idempotent apply step — running it again re-seeds the starting-point jobs, so only run it when you actually want a fresh backfill chain kicked off. For the full design of how the chain fans out, see the sports-backfill wayfinder map (ticket 08) in the `sports-app` repo.
 
 ## Tests
 
