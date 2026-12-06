@@ -35,5 +35,7 @@ spec:
                 secretKeyRef:
                   name: database-url
                   key: AUTH_DATABASE_URL
+            - name: RAILS_MAX_THREADS
+              value: "2"
       imagePullSecrets:
         - name: registry-sports

@@ -38,6 +38,8 @@ spec:
                 secretKeyRef:
                   name: cache-url
                   key: MLB_REDIS_URL
+            - name: RAILS_MAX_THREADS
+              value: "2"
           ports:
             - containerPort: 3002
       imagePullSecrets:

@@ -38,6 +38,8 @@ spec:
                 secretKeyRef:
                   name: cache-url
                   key: CACHE_URL
+            - name: RAILS_MAX_THREADS
+              value: "2"
           ports:
             - containerPort: 3003
       imagePullSecrets:
