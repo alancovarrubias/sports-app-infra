@@ -26,7 +26,7 @@ resource "digitalocean_database_cluster" "db" {
   name       = "sports-db"
   engine     = "pg"
   version    = "18"
-  size       = "db-s-1vcpu-1gb"
+  size       = "db-s-1vcpu-2gb"
   region     = "sfo2"
   node_count = 1
 }

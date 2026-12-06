@@ -219,6 +219,13 @@ module Runners
         cache_url: cache_uri,
         mongo_url: outputs['mongo_uri']['value'],
         database_url: base_uri,
+        database_cluster_id: outputs['database_cluster_id']['value'],
+        database_password: URI.parse(base_uri).password,
+        # Direct (unpooled) per-app URLs -- used only for one-off admin
+        # tasks (rake db:migrate's advisory locks and pg_dump don't survive
+        # transaction-mode pgbouncer pooling). Day-to-day app traffic uses
+        # the pooled URLs built inside kube.yml instead, once the pools
+        # backing them exist.
         auth_database_url: @postgres_command.uri(base_uri, 'auth'),
         football_database_url: @postgres_command.uri(base_uri, 'football'),
         nba_database_url: @postgres_command.uri(base_uri, 'nba'),

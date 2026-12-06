@@ -16,6 +16,10 @@ output "database_uri" {
   sensitive = true
 }
 
+output "database_cluster_id" {
+  value = module.infra.database_cluster_id
+}
+
 output "cache_uri" {
   value     = module.infra.cache_uri
   sensitive = true
