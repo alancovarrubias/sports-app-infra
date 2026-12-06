@@ -7,6 +7,9 @@ output "database_uri" {
   value     = digitalocean_database_cluster.db.uri
   sensitive = true
 }
+output "database_cluster_id" {
+  value = digitalocean_database_cluster.db.id
+}
 output "cache_uri" {
   value     = digitalocean_database_cluster.cache.uri
   sensitive = true

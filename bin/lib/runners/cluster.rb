@@ -219,6 +219,8 @@ module Runners
         cache_url: cache_uri,
         mongo_url: outputs['mongo_uri']['value'],
         database_url: base_uri,
+        database_cluster_id: outputs['database_cluster_id']['value'],
+        database_password: URI.parse(base_uri).password,
         auth_database_url: @postgres_command.uri(base_uri, 'auth'),
         football_database_url: @postgres_command.uri(base_uri, 'football'),
         nba_database_url: @postgres_command.uri(base_uri, 'nba'),
