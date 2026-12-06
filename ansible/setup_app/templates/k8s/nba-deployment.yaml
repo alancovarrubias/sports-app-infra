@@ -38,6 +38,10 @@ spec:
                 secretKeyRef:
                   name: cache-url
                   key: NBA_REDIS_URL
+            - name: WEB_CONCURRENCY
+              value: "1"
+            - name: RAILS_MAX_THREADS
+              value: "2"
           ports:
             - containerPort: 3001
       imagePullSecrets:

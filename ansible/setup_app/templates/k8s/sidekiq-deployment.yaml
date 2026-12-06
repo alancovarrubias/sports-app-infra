@@ -47,8 +47,8 @@ spec:
                   name: cache-url
                   key: CACHE_URL
             - name: SIDEKIQ_CONCURRENCY
-              value: "8"
+              value: "5"
             - name: RAILS_MAX_THREADS
-              value: "10"
+              value: "5"
       imagePullSecrets:
         - name: registry-sports
