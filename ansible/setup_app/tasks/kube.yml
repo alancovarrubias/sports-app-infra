@@ -22,12 +22,6 @@
   set_fact:
     mkcert_tls_ready: "{{ env == 'stage' and mkcert_cert_file.stat.exists and mkcert_key_file.stat.exists }}"
 
-# The database/pool setup below only needs the DB cluster itself (already
-# created by terraform) and doctl/psql connectivity -- none of it depends
-# on the k8s cluster, so it runs before any manifest is rendered. That
-# matters because database-secret.yaml (rendered/applied further down)
-# needs the pooled database URLs built here to already exist as facts.
-
 - name: Create Postgres database using DATABASE_URL
   shell: |
     export DATABASE_URL="{{ database_url }}"
@@ -48,13 +42,6 @@
     label: "{{ item }}"
 
 - name: Create database connection pools
-  # Pools must be created after the databases above exist -- DO's API
-  # rejects a pool whose db_name isn't a real database yet, which is always
-  # true for auth/football/nba/mlb on a freshly created (e.g. post-destroy)
-  # cluster. Sized well below each app's thread count: transaction-mode
-  # pooling only holds a real backend connection for the duration of each
-  # query, not for the life of an app's session, so a handful of pool slots
-  # covers many mostly-idle app threads sharing them.
   shell: >
     doctl databases pool create {{ database_cluster_id }} {{ item.name }}
     --db {{ item.db }} --mode transaction --size {{ item.size }}
@@ -141,10 +128,6 @@
       mlb: "{{ mlb_database_url }}"
 
 - name: Run rake db:migrate in each DB service pod
-  # Overrides DATABASE_URL to the direct connection for this one command --
-  # migrations use Postgres advisory locks to guard against concurrent
-  # runs, which don't survive transaction-mode pgbouncer pooling (the pod's
-  # own DATABASE_URL env is the pooled one, for normal runtime queries).
   command: kubectl exec {{ item.stdout }} -- env DATABASE_URL="{{ direct_database_urls[item.item] }}" rake db:migrate
   register: db_migrate
   # DigitalOcean's managed Postgres has no "postgres" maintenance database,
